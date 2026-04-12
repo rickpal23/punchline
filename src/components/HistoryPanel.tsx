@@ -48,7 +48,7 @@ export default function HistoryPanel({ entries, onSelect, onClear, onClose }: Hi
                   className="w-full text-left p-4 hover:bg-gray-50 transition-colors cursor-pointer"
                 >
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="text-xs font-medium text-violet-600">
+                    <span className="text-xs font-medium text-neutral-900">
                       {mode?.name ?? entry.modeName}
                     </span>
                     <span className="text-xs text-gray-400 capitalize">{entry.intensity}</span>

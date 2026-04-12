@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import TextInput from '@/components/TextInput';
 import ModeSelector from '@/components/ModeSelector';
 import IntensityControl from '@/components/IntensityControl';
@@ -16,27 +16,31 @@ export default function Home() {
   const [mode, setMode] = useState('make-it-land');
   const [intensity, setIntensity] = useState<Intensity>('medium');
   const [output, setOutput] = useState('');
-  const [originalSnapshot, setOriginalSnapshot] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
+  const abortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     setHistory(getHistory());
   }, []);
 
   const handleTransform = useCallback(async () => {
-    if (!text.trim() || isLoading) return;
+    if (!text.trim()) return;
+
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
 
     setIsLoading(true);
     setOutput('');
-    setOriginalSnapshot(text);
 
     try {
       const response = await fetch('/api/transform', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text, mode, intensity }),
+        signal: controller.signal,
       });
 
       if (!response.ok) throw new Error('Transform failed');
@@ -61,13 +65,15 @@ export default function Home() {
             try {
               const parsed = JSON.parse(data);
               fullText += parsed;
-              setOutput(fullText);
+              if (abortRef.current === controller) setOutput(fullText);
             } catch {
               // skip malformed chunks
             }
           }
         }
       }
+
+      if (abortRef.current !== controller) return;
 
       const modeConfig = getModeById(mode);
       const entry: HistoryEntry = {
@@ -82,22 +88,30 @@ export default function Home() {
       addToHistory(entry);
       setHistory(getHistory());
     } catch (error) {
-      console.error('Transform error:', error);
+      if ((error as Error).name !== 'AbortError') {
+        console.error('Transform error:', error);
+      }
     } finally {
-      setIsLoading(false);
+      if (abortRef.current === controller) setIsLoading(false);
     }
-  }, [text, mode, intensity, isLoading]);
+  }, [text, mode, intensity]);
 
-  const handleRefine = () => {
-    setText(output);
-    setOutput('');
-    setOriginalSnapshot('');
-  };
+  const handleTransformRef = useRef(handleTransform);
+  useEffect(() => {
+    handleTransformRef.current = handleTransform;
+  });
+
+  useEffect(() => {
+    if (!text.trim()) return;
+    const timer = setTimeout(() => {
+      handleTransformRef.current();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [text, mode, intensity]);
 
   const handleHistorySelect = (entry: HistoryEntry) => {
     setText(entry.originalText);
     setOutput(entry.transformedText);
-    setOriginalSnapshot(entry.originalText);
     setMode(entry.mode);
     setIntensity(entry.intensity);
     setShowHistory(false);
@@ -109,10 +123,10 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50/50">
-      <header className="border-b border-gray-100 bg-white/80 backdrop-blur-sm sticky top-0 z-40">
-        <div className="max-w-3xl mx-auto px-6 py-4 flex items-center justify-between">
-          <h1 className="text-xl font-bold tracking-tight text-gray-900">Punchline</h1>
+    <div className="min-h-screen bg-[#FAFAF7]">
+      <header className="border-b border-gray-200/70 sticky top-0 z-40">
+        <div className="max-w-6xl mx-auto px-8 py-4 flex items-center justify-between">
+          <h1 className="font-display text-2xl font-medium tracking-[-0.02em] text-neutral-900">Punchline</h1>
           <button
             onClick={() => setShowHistory(!showHistory)}
             className="text-sm text-gray-500 hover:text-gray-700 transition-colors cursor-pointer"
@@ -122,47 +136,32 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-6 py-10 space-y-8">
-        <TextInput value={text} onChange={setText} disabled={isLoading} />
+      <main className="max-w-6xl mx-auto px-8 py-12 space-y-10">
+        <div className="grid grid-cols-2 gap-6 items-stretch">
+          <div className="p-12 bg-white border border-gray-200 rounded-2xl shadow-sm">
+            <TextInput value={text} onChange={setText} disabled={isLoading} />
+          </div>
+          <div className="p-12 bg-white border border-gray-200/70 rounded-2xl shadow-[0_8px_28px_-12px_rgba(15,15,15,0.12)] ring-1 ring-black/[0.03]">
+            <OutputDisplay transformedText={output} isLoading={isLoading} />
+          </div>
+        </div>
 
-        <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="flex flex-wrap items-end justify-between gap-6">
           <ModeSelector selected={mode} onSelect={setMode} />
           <IntensityControl value={intensity} onChange={setIntensity} />
         </div>
 
-        <div className="flex gap-3">
-          <button
-            onClick={handleTransform}
-            disabled={!text.trim() || isLoading}
-            className="px-6 py-2.5 text-sm font-semibold text-white bg-violet-600 rounded-lg hover:bg-violet-700 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer shadow-sm"
-          >
-            {isLoading ? 'Transforming...' : 'Transform'}
-          </button>
-
-          {output && !isLoading && (
-            <>
-              <button
-                onClick={handleTransform}
-                className="px-4 py-2.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-all cursor-pointer"
-              >
-                Try another angle
-              </button>
-              <button
-                onClick={handleRefine}
-                className="px-4 py-2.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-lg hover:bg-gray-200 transition-all cursor-pointer"
-              >
-                Refine this
-              </button>
-              <CopyButton text={output} />
-            </>
-          )}
-        </div>
-
-        <OutputDisplay
-          originalText={originalSnapshot}
-          transformedText={output}
-          isLoading={isLoading}
-        />
+        {output && !isLoading && (
+          <div className="flex gap-3">
+            <button
+              onClick={handleTransform}
+              className="px-5 py-2.5 text-sm font-medium text-gray-600 bg-gray-100 rounded-full hover:bg-gray-200 transition-all cursor-pointer"
+            >
+              Try another angle
+            </button>
+            <CopyButton text={output} />
+          </div>
+        )}
       </main>
 
       {showHistory && (
