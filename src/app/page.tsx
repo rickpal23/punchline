@@ -125,7 +125,7 @@ export default function Home() {
   return (
     <div className="min-h-screen bg-[#FAFAF7]">
       <header className="border-b border-gray-200/70 sticky top-0 z-40">
-        <div className="max-w-6xl mx-auto px-8 py-4 flex items-center justify-between">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-4 flex items-center justify-between">
           <h1 className="font-display text-2xl font-medium tracking-[-0.02em] text-neutral-900">Punchline</h1>
           <button
             onClick={() => setShowHistory(!showHistory)}
@@ -136,12 +136,12 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-8 py-12 space-y-10">
-        <div className="grid grid-cols-2 gap-6 items-stretch">
-          <div className="p-12 bg-white border border-gray-200 rounded-2xl shadow-sm">
+      <main className="max-w-6xl mx-auto px-4 sm:px-8 py-6 sm:py-12 space-y-10">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+          <div className="p-6 md:p-12 min-h-[200px] md:min-h-0 bg-white border border-gray-200 rounded-2xl shadow-sm">
             <TextInput value={text} onChange={setText} disabled={isLoading} />
           </div>
-          <div className="p-12 bg-white border border-gray-200/70 rounded-2xl shadow-[0_8px_28px_-12px_rgba(15,15,15,0.12)] ring-1 ring-black/[0.03]">
+          <div className="p-6 md:p-12 min-h-[200px] md:min-h-0 bg-white border border-gray-200/70 rounded-2xl shadow-[0_8px_28px_-12px_rgba(15,15,15,0.12)] ring-1 ring-black/[0.03]">
             <OutputDisplay transformedText={output} isLoading={isLoading} />
           </div>
         </div>
